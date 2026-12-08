@@ -14,7 +14,7 @@
   <h1>Enjeux espèces — France</h1>
   <p id="sub">Chargement des données…</p>
   <div class="ctl">
-    <input id="q" type="search" placeholder="Nom scientifique, vernaculaire, famille ou n° CD_REF" autocomplete="off" aria-label="Rechercher une espèce">
+    <input id="q" type="search" placeholder="Une ou plusieurs espèces : pigeon et cigogne · Triturus, Bufo · n° CD_REF" autocomplete="off" aria-label="Rechercher une espèce">
     <select id="reg" aria-label="Région"></select>
     <select id="dep" aria-label="Département" disabled></select>
     <select id="grp" aria-label="Groupe"><option value="">Tous les groupes</option></select>
@@ -36,13 +36,15 @@
   <div class="sum">
     <h2 id="title">—</h2>
     <div class="row2" style="margin:0">
-      <button class="chip" id="bCsv" style="border-color:var(--line)">Exporter en CSV</button>
+      <button class="chip solid" id="bXlsx">Exporter le tableau Excel</button>
+      <button class="chip" id="bCsv" style="border-color:var(--line)">CSV</button>
       <button class="chip" id="bCopy" style="border-color:var(--line)">Copier pour Excel</button>
     </div>
   </div>
   <div class="bar" id="bar" role="group" aria-label="Filtrer par classe d'enjeu"></div>
   <div class="legend" id="legend"></div>
   <div class="note" id="listInfo"></div>
+  <div id="noMatch" class="miss" role="status" hidden></div>
 </section>
 
 <div class="tw">

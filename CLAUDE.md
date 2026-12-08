@@ -82,7 +82,7 @@ Contexte :
 5. la LR régionale concaténait l'ancienne et la nouvelle région (« VUEN » → 0 point) ;
 6. il y avait un trou entre les seuils 1 et 1,1 ;
 7. une référence `#REF!` cassait la sensibilité régionale ;
-8. une cellule vide renvoyée par une recherche valait 0, ce qui faisait compter un PNA inexistant.
+8. une cellule vide renvoyée par une recherche valait 0, ce qui faisait compter un PNA inexistant. **Constaté dans Excel par l'utilisateur** : le Pélobate brun (PNA *terminé*) sortait « Très fort » (5,33) au lieu de « Fort » (4,00).
 
 Après correction, les espèces non touchées donnent le même résultat qu'avec le classeur d'origine : Salamandre 2,33, Alyte 3,67.
 
@@ -99,12 +99,19 @@ Toute modification du calcul passe par `static/scoring.js` **et** par `scripts/b
 - 500 lignes de saisie (option `--lignes`). Le fichier fait environ 22 Mo.
 - Vérifier une modification : `python scripts/build_excel.py --out /tmp/t.xlsx --lignes 20 --exemple "Triturus cristatus" …`, puis recalculer avec LibreOffice et lire les valeurs.
 
+## Recherche et export (application)
+- La recherche accepte plusieurs espèces : « pigeon et cigogne », « pigeon, cigogne », « Triturus; Bufo » (séparateurs : et, ou, virgule, point-virgule, barre oblique). Un groupe de mots sans résultat est retenté mot par mot.
+- Les synonymes TAXREF sont cherchés aussi (noms.json chargé à la demande).
+- Les noms sans aucune correspondance (recherche ou liste collée) s'affichent dans un encadré, avec des suggestions par distance d'édition. Un clic sur une suggestion la remplace dans la recherche.
+- « Exporter le tableau Excel » : ExcelJS 4.4.0 (jsdelivr), chargé au clic. L'onglet Tableau reproduit la mise en forme de l'onglet Tableau du classeur de référence : Calibri 9, en-tête 9CE09F, couleurs UICN (RE 5A1963, CR D3001B, EN FBBF00, VU FFED00, NT FBF2CA, LC DEEDD3), « Article » FCE4D6, « Annexe » DDEBF7, enjeux (Très fort AE769F, Fort ED6565, Modéré FEBE2E, Faible FFFF79, Très faible FFFFBD). L'export ajoute les onglets « Noms non reconnus » et « Informations ».
+
 ## Hébergement et automatisation
 - Site public gratuit sur GitHub Pages (branche `main`, dossier `/docs`). Procédure dans `DEPLOIEMENT.md`.
 - Mise à jour chaque lundi par `mise-a-jour.yml`.
   - Si l'empreinte de BDC.zip ou le lien TAXREF a changé, on reconstruit tout, on commite `docs/` et on publie une release (classeur + base).
   - Sinon, on commite seulement `data/derniere_verification.txt` : ce commit hebdomadaire évite que GitHub désactive la tâche planifiée après 60 jours sans activité.
 - Le lien de téléchargement Excel du site pointe vers `releases/latest/download/BD_Statuts_France.xlsx`. Il faut une première exécution manuelle (Actions → Run workflow, « force »).
+- **Accès à l'INPN depuis GitHub Actions** : la page inpn.mnhn.fr/donnees-outils/referentiels-BDD a répondu 403 au premier lancement (08/12/2026), car son pare-feu refuse les robots. Décision : **ne pas contourner ce pare-feu** (pas d'usurpation de navigateur). La page devient facultative : en cas de refus, on télécharge directement les fichiers sur assets.patrinat.fr et taxref.mnhn.fr avec les derniers liens connus. Une nouvelle version de TAXREF n'est alors pas détectée tant que la page reste fermée. Si les serveurs de fichiers refusent aussi, il faut lancer la mise à jour depuis un poste. Le workflow Tests affiche un diagnostic d'accès.
 - Le dépôt doit autoriser l'écriture aux workflows : Settings → Actions → General → Workflow permissions → Read and write.
 - Données INPN sous Licence Ouverte Etalab 2.0 : citer la source et ne jamais présenter l'application comme un service officiel de l'INPN.
 

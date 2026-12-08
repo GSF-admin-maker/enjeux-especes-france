@@ -11,3 +11,9 @@ jobs:
         with: { node-version: '20' }
       - run: python -m unittest discover tests -v     # les tests de la base sont ignorés si data/especes.db est absent
       - run: node tests/scoring.test.js
+      - name: Accès aux serveurs de l'INPN depuis GitHub (diagnostic, non bloquant)
+        continue-on-error: true
+        run: |
+          for u in https://inpn.mnhn.fr/donnees-outils/referentiels-BDD https://assets.patrinat.fr/files/referentiel/BDC.zip https://taxref.mnhn.fr/api/sources/454260/download; do
+            echo "$u -> HTTP $(curl -s -o /dev/null -r 0-1023 -A 'enjeux-especes-france (mise a jour hebdomadaire; donnees INPN Licence Ouverte)' -w '%{http_code}' -m 60 "$u")"
+          done

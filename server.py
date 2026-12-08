@@ -64,9 +64,9 @@ def build_cache(con):
         a = agg.get(cd)
         if a is None:
             a = agg[cd] = {'lrm': '', 'lre': '', 'lrn': '', 'pn': '', 'dh': '', 'dhall': set(), 'do': set(), 'pna': 0, 'cnpn': 0,
-                           'bern': set(), 'bonn': set(), 't': {}}
+                           'bern': set(), 'bonn': set(), 't': {}, 'pnatxt': ''}
         return a
-    for r in con.execute('SELECT cd_ref, type, code, libelle, niveau, territoire FROM statut'):
+    for r in con.execute('SELECT cd_ref, type, code, libelle, remarque, niveau, territoire FROM statut'):
         t, cd = r['type'], r['cd_ref']; a = A(cd)
         if t == 'LRM': a['lrm'] = _worst(a['lrm'], r['code'])
         elif t == 'LRE': a['lre'] = _worst(a['lre'], r['code'])
@@ -77,8 +77,10 @@ def build_cache(con):
             a['dhall'].add(ROMAN.get(r['code'], r['code']))
             if not a['dh'] or DH_ORDER.index(r['libelle']) < DH_ORDER.index(a['dh']): a['dh'] = r['libelle']
         elif t == 'DO': a['do'].add(DOC.get(r['code'], r['code']))
-        elif t == 'PNA': a['pna'] = 1
-        elif t == 'exPNA' and a['pna'] != 1: a['pna'] = 2
+        elif t == 'PNA':
+            a['pna'] = 1; a['pnatxt'] = 'PNA en cours' + (f" ({r['remarque']})" if r['remarque'] else '')
+        elif t == 'exPNA' and a['pna'] != 1:
+            a['pna'] = 2; a['pnatxt'] = 'PNA terminé' + (f" ({r['remarque']})" if r['remarque'] else '')
         elif t == 'REGLSO' and r['code'] == 'CNPN1': a['cnpn'] = 1
         elif t == 'BERN': a['bern'].add(r['code'].replace('IBE', ''))
         elif t == 'BONN': a['bonn'].add(r['code'].replace('IBO', ''))
@@ -94,13 +96,13 @@ def build_cache(con):
         a = agg.get(t['cd_ref'])
         if a is None:
             rows.append([t['cd_ref'], t['nom'], t['auteur'], t['vern'], gi[t['groupe']], t['famille'], t['presence'],
-                         '', '', '', '', '', '', '', 0, 0, '', '', []]); continue
+                         '', '', '', '', '', '', '', 0, 0, '', '', [], '']); continue
         flat = []
         for (ti, k), v in sorted(a['t'].items()):
             flat += [ti, k, v]
         rows.append([t['cd_ref'], t['nom'], t['auteur'], t['vern'], gi[t['groupe']], t['famille'], t['presence'],
                      a['lrm'], a['lre'], a['lrn'], a['pn'], a['dh'], ', '.join(sorted(a['dhall'], key=['II', 'IV', 'V'].index)),
-                     ', '.join(sorted(a['do'])), a['pna'], a['cnpn'], ', '.join(sorted(a['bern'])), ', '.join(sorted(a['bonn'])), flat])
+                     ', '.join(sorted(a['do'])), a['pna'], a['cnpn'], ', '.join(sorted(a['bern'])), ', '.join(sorted(a['bonn'])), flat, a['pnatxt']])
     raw = json.dumps(rows, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     return meta, raw, gzip.compress(raw, 6)
 

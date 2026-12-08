@@ -80,3 +80,6 @@ dialog::backdrop{background:rgba(10,20,14,.45)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .kv .v{display:block;color:var(--mute);font-size:13px;margin-top:4px}
+.miss{margin-top:12px;padding:12px 14px;border-radius:8px;background:light-dark(#fdecea,#3a1f1c);border:1px solid light-dark(#f2b8b2,#6b3a35);font-size:14px}
+.miss ul{margin:8px 0 4px;padding-left:20px}.miss li{margin:3px 0}
+.lien{border:0;background:none;padding:0;color:var(--acc);text-decoration:underline;cursor:pointer;font:inherit;font-style:italic}

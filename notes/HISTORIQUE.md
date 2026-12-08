@@ -41,6 +41,14 @@ Résumé de la conversation d'origine, pour reprendre le travail dans Claude Cod
    - méthode d'enjeu du classeur reprise, avec **8 bugs corrigés et vérifiés** en recalculant son classeur (voir CLAUDE.md) ;
    - GitHub Actions chaque lundi, plus une veille UICN/ANBDD.
 
+9. **Mise en ligne et retours (08/12/2026)**. Le dépôt GSF-admin-maker/enjeux-especes-france a été poussé par Claude. Guillaume a activé Pages et lancé la mise à jour, qui a échoué : la page INPN répondait 403 depuis GitHub. Sans release, le lien du classeur menait à une erreur 404. Ses demandes :
+   - export Excel identique à l'onglet Tableau (capture fournie) ;
+   - noms sans correspondance signalés ;
+   - recherche de plusieurs espèces au clavier (« pigeon et cigogne ») ;
+   - correction du 404.
+
+   Tout a été fait. Le « Très fort » du Pélobate sur sa capture s'explique par le bug n°8 de son classeur : le bon résultat est « Fort ».
+
 ## Décisions et points ouverts
 - **CNPN** : ce n'est pas un statut d'espèce mais l'instance qui donne son avis sur les dérogations espèces protégées. La liste CNPN/CSRPN (arrêté du 06/01/2020) n'est pas dans la BDC : piste d'évolution.
 - **Barème** : abandon de la grille provisoire (points 0-4) au profit de la méthode du classeur BD_Statuts (moyennes protection et responsabilité).

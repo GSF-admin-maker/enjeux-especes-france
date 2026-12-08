@@ -8,7 +8,7 @@ Calcul_Enjeu, Enjeu. Toutes les formules sont reprises, avec les corrections doc
 (repérées par « CORRIGÉ » ci-dessous). Aucune macro : les colonnes « OUI » se règlent par liste déroulante.
 Nécessite xlsxwriter (pip install xlsxwriter).
 """
-import argparse, json, os, sqlite3, sys, time, unicodedata
+import argparse, json, os, re, sqlite3, sys, time, unicodedata
 import xlsxwriter
 from xlsxwriter.utility import xl_col_to_name as COL, xl_cell_to_rowcol
 
@@ -39,7 +39,8 @@ def collect(con):
     q = lambda sql, *a: con.execute(sql, a).fetchall()
     B = {}
     # Noms (valides puis synonymes)
-    tax = {r[0]: r for r in q('SELECT cd_ref, nom, vern, groupe, famille FROM taxon')}
+    art = re.compile(r"\s*\((?:Le|La|Les|L'|L’)\)")
+    tax = {r[0]: (r[0], r[1], art.sub('', r[2] or '').strip(), r[3], r[4]) for r in q('SELECT cd_ref, nom, vern, groupe, famille FROM taxon')}
     B['noms'] = [[n, cr, cn, tax[cr][2], tax[cr][3], tax[cr][4]] for n, cn, cr in q('SELECT nom, cd_nom, cd_ref FROM nom ORDER BY valide DESC, nom')]
 
     def per_taxon(types, niveau=None):
@@ -65,13 +66,22 @@ def collect(con):
     # Directives : meilleure annexe DH, sinon DO ; conditions = toutes les annexes
     d = {}
     for r in per_taxon(['DH', 'DO']):
-        e = d.setdefault(r[0], {'best': '', 'all': []})
+        e = d.setdefault(r[0], {'best': '', 'all': [], 'all_lib': []})
         lib = r[3]
+        e['all_lib'].append(lib)
         e['all'].append(lib + (f' ({r[4]})' if r[4] and r[1] == 'DH' and 'prioritaire' not in lib else ''))
         rank = lambda x: DH_ORDER.index(x) if x in DH_ORDER else (1.5 if x.startswith('Annexe I (') else 9)
         if not e['best'] or rank(lib) < rank(e['best']):
             e['best'] = lib
-    B['dir'] = [[k, v['best'], ' ; '.join(sorted(set(v['all'])))] for k, v in sorted(d.items())]
+    def dir_texte(libs):
+        dh = sorted({x.replace('Annexe ', '') for x in libs if x in DH_ORDER}, key=lambda a: ['II prioritaire', 'II', 'IV', 'V'].index(a))
+        if 'II prioritaire' in dh and 'II' in dh: dh.remove('II')
+        do = sorted({x.replace('Annexe ', '').replace(' (Directive Oiseaux)', '') for x in libs if '(Directive Oiseaux)' in x})
+        out = []
+        if dh: out.append(('Annexes ' + ', '.join(dh[:-1]) + ' et ' + dh[-1]) if len(dh) > 1 else 'Annexe ' + dh[0])
+        if do: out.append('DO Annexe ' + ', '.join(do))
+        return ' / '.join(out)
+    B['dir'] = [[k, v['best'], dir_texte(v['all_lib'])] for k, v in sorted(d.items())]
     # PNA
     d = {}
     for r in per_taxon(['PNA', 'exPNA']):
@@ -274,31 +284,45 @@ def main():
     st.freeze_panes(2, 6)
 
     # ===================== Tableau =====================
+    # Mise en forme reprise du classeur de référence : Calibri 9, en-tête vert 9CE09F, couleurs UICN, enjeux, cases « Article » et « Annexe »
     tb = wb.add_worksheet('Tableau')
+    TF = lambda **k: wb.add_format({'font_name': 'Calibri', 'font_size': 9, 'border': 1, 'valign': 'vcenter', **k})
+    t_head = TF(bold=True, bg_color='#9CE09F', align='center', text_wrap=True)
+    t_sci, t_txt, t_ctr = TF(italic=True), TF(), TF(align='center', text_wrap=True)
     th = ['Nom scientifique', 'Nom vernaculaire', 'Liste rouge nationale', None, 'Protection nationale', 'Protection régionale', 'Protection départementale',
-          'Directive européenne', 'PNA', 'Dét. ZNIEFF', 'CNPN', 'Enjeu régional de conservation ', 'Enjeu local de conservation']
+          'Directive Habitats', 'PNA', 'Dét. ZNIEFF', 'CNPN', 'Enjeu régional de conservation', 'Enjeu local de conservation']
     for j, h in enumerate(th):
         if h is None:
-            tb.write_formula(0, j, '="Liste rouge régionale"&CHAR(10)&"("&Formulaire!$A$2&" ou "&IFERROR(VLOOKUP(Formulaire!$B$2,Base!$A$42:$B$63,2,FALSE),Formulaire!$B$2)&")"', f_h)
+            tb.write_formula(0, j, '="Liste rouge régionale"&CHAR(10)&"("&IFERROR(VLOOKUP(Formulaire!$B$2,Base!$A$42:$B$63,2,FALSE),Formulaire!$A$2)&")"', t_head)
         else:
-            tb.write(0, j, h, f_h)
-    tb.set_row(0, 40); tb.set_column('A:A', 28); tb.set_column('B:B', 24); tb.set_column('C:K', 13); tb.set_column('L:M', 16)
+            tb.write(0, j, h, t_head)
+    tb.set_row(0, 36)
+    for col, w in zip('ABCDEFGHIJKLM', [20, 22.7, 11.1, 11.1, 10, 10, 10, 10.9, 12.9, 7.9, 8.1, 12.7, 12.7]):
+        tb.set_column(f'{col}:{col}', w)
     for k in range(N):
         i, s = k + 2, k + 3
         T = lambda e: f'=IF(Statuts!$E{s}="","",{e})'
         rowf = [T(f'Statuts!E{s}'), T(f'Statuts!F{s}'), T(f'Statuts!I{s}'), T(f'Statuts!J{s}'), T(f'IF(Statuts!K{s}="OUI",Statuts!L{s},"")'),
-                T(f'IF(Statuts!N{s}="OUI",Statuts!O{s},"")'), T(f'IF(Statuts!Q{s}="OUI",Statuts!R{s},"")'), T(f'IF(Statuts!V{s}="OUI",Statuts!W{s},"")'),
-                T(f'IF(Statuts!T{s}<>"",Statuts!T{s},Statuts!U{s})'), T(f'IF(Statuts!Y{s}="OUI",Statuts!Z{s},"")'), T(f'Statuts!AB{s}'),
+                T(f'IF(Statuts!N{s}="OUI",Statuts!O{s},"")'), T(f'IF(Statuts!Q{s}="OUI",Statuts!R{s},"")'),
+                T(f'IF(Statuts!V{s}="OUI",IF(Statuts!X{s}<>"",Statuts!X{s},Statuts!W{s}),"")'),
+                T(f'IF(Statuts!T{s}<>"",Statuts!T{s},Statuts!U{s})'), T(f'IF(AND(Statuts!Y{s}="OUI",Statuts!Z{s}<>""),"Oui","")'), T(f'Statuts!AB{s}'),
                 # enjeu évalué par une instance (onglet Enjeu) si la région correspond, sinon enjeu calculé
                 T(f'IFERROR(IF(Formulaire!$A$2=Enjeu!$B$3,VLOOKUP(A{i},Enjeu!$A$6:$B$5000,2,FALSE),Statuts!G{s}),Statuts!G{s})'), '']
         for j, v in enumerate(rowf):
+            fmt_ = t_sci if j == 0 else t_txt if j == 1 else t_ctr
             if v:
-                tb.write_formula(i - 1, j, v, f_sci if j == 0 else f_cell)
+                tb.write_formula(i - 1, j, v, fmt_)
             else:
-                tb.write_blank(i - 1, j, None, f_cell)
-    for t, bg, fg in [('Très fort', '#8E1B1B', '#FFFFFF'), ('Fort', '#E0662A', '#FFFFFF'), ('Modéré', '#F2C94C', '#000000'), ('Faible', '#B7D9BD', '#000000'), ('Très faible', '#E6E9E6', '#000000')]:
-        tb.conditional_format(f'L2:L{N+1}', {'type': 'cell', 'criteria': '==', 'value': f'"{t}"', 'format': F(bg_color=bg, font_color=fg, bold=True)})
-    tb.freeze_panes(1, 1)
+                tb.write_blank(i - 1, j, None, fmt_)
+    L1 = N + 1
+    for t, bg, fg, b in [('RE', '#5A1963', '#FFFFFF', 1), ('CR', '#D3001B', '#FFFFFF', 1), ('EN', '#FBBF00', '#000000', 1), ('VU', '#FFED00', '#000000', 1), ('NT', '#FBF2CA', '#000000', 0), ('LC', '#DEEDD3', '#000000', 0)]:
+        tb.conditional_format(f'C2:D{L1}', {'type': 'cell', 'criteria': '==', 'value': f'"{t}"', 'format': wb.add_format({'bg_color': bg, 'font_color': fg, 'bold': b})})
+    tb.conditional_format(f'E2:G{L1}', {'type': 'formula', 'criteria': '=NOT(ISERROR(SEARCH("Article",E2)))', 'format': wb.add_format({'bg_color': '#FCE4D6'})})
+    tb.conditional_format(f'H2:H{L1}', {'type': 'formula', 'criteria': '=NOT(ISERROR(SEARCH("Annexe",H2)))', 'format': wb.add_format({'bg_color': '#DDEBF7'})})
+    tb.conditional_format(f'J2:J{L1}', {'type': 'cell', 'criteria': '==', 'value': '"Oui"', 'format': wb.add_format({'bg_color': '#FFF2CC'})})
+    for t, bg, b in [('Très fort', '#AE769F', 1), ('Fort', '#ED6565', 1), ('Modéré', '#FEBE2E', 0), ('Faible', '#FFFF79', 0), ('Très faible', '#FFFFBD', 0)]:
+        tb.conditional_format(f'L2:M{L1}', {'type': 'cell', 'criteria': '==', 'value': f'"{t}"', 'format': wb.add_format({'bg_color': bg, 'bold': b})})
+    tb.freeze_panes(1, 0)
 
     # ===================== Base =====================
     bs = wb.add_worksheet('Base')
@@ -306,7 +330,7 @@ def main():
         ('L', 'Noms, Code de référence et Groupe taxonomique', ["Nom scientifique (valide ou synonyme)\n(LB_NOM)", 'Code de référence (CD_REF)', 'Code du libellé du nom (CD_NOM)', 'Nom vernaculaire\n(NOM_VERN)', 'Groupe taxonomique\n(GROUP2_INPN)', 'Famille\n(FAMILLE)'], B['noms']),
         ('S', 'Liste rouge France', ['Code de référence\n(CD_REF)', 'Code du statut\n(CODE_STATUT)'], B['lrn']),
         ('V', 'Protection nationale', ['Code de référence\n(CD_REF)', 'Code du statut\n(article)', 'Conditions'], B['pn']),
-        ('Z', 'Directive Habitats-Faune-Flore et Directive Oiseaux', ['Code de référence\n(CD_REF)', 'Code du statut\n(annexe)', 'Conditions / toutes annexes'], B['dir']),
+        ('Z', 'Directive Habitats-Faune-Flore et Directive Oiseaux', ['Code de référence\n(CD_REF)', 'Code du statut\n(annexe la plus forte, pour le calcul)', 'Toutes les annexes'], B['dir']),
         ('AD', "Plan National d'Actions", ['Code de référence\n(CD_REF)', 'PNA en cours\n(PNA)', 'PNA terminé\n(exPNA)'], B['pna']),
         ('AH', "Déterminante ZNIEFF\nà l'échelle départementale ou régionale ", ['Concaténation\n"Code de référence" & "Territoire"', 'Code de référence\n(CD_REF)', "Territoire\n(Territoire d'application)", 'Code du statut', 'Conditions'], [x[:5] for x in B['znieff']]),
         ('AN', 'Liste rouge régionale\n(anciennes et nouvelles régions)', ['Concaténation\n"Code de référence" & "Territoire"', 'Code de référence\n(CD_REF)', "Territoire\n(Territoire d'application)", 'Code du statut\n(CODE_STATUT)'], [x[:4] for x in B['lrr']]),

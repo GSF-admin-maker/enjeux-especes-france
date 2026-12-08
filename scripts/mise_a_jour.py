@@ -26,6 +26,9 @@ PAGES_VEILLE = {
     'ANBDD – Listes rouges de Normandie': ('https://www.anbdd.fr/biodiversite/connaissance/listes-despeces-et-listes-rouges/', r'href="(https://www\.anbdd\.fr/publication/[^"#]+)"'),
 }
 UA = {'User-Agent': 'enjeux-especes-france (mise a jour hebdomadaire; donnees INPN Licence Ouverte)'}
+# Liens directs des fichiers (serveurs de fichiers de l'INPN), utilisés si la page est inaccessible
+BDC_DEFAUT = 'https://assets.patrinat.fr/files/referentiel/BDC.zip'
+TAXREF_DEFAUT = 'https://taxref.mnhn.fr/api/sources/454260/download'   # TAXREF v18
 
 
 def get(url, binary=False, retries=3):
@@ -75,14 +78,25 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--force', action='store_true'); a = ap.parse_args()
     os.makedirs(DATA, exist_ok=True)
     prev = json.load(open(SOURCES, encoding='utf-8')) if os.path.exists(SOURCES) else {}
-    page = get(PAGE_INPN)
-    bdc_url = (re.findall(r'href="(https://[^"]+/BDC\.zip)"', page) or ['https://assets.patrinat.fr/files/referentiel/BDC.zip'])[0]
+    # La page sert seulement à repérer une nouvelle version de TAXREF ; si elle refuse l'accès (erreur 403 constatée
+    # depuis GitHub Actions le 08/12/2026), on garde les derniers liens connus.
+    try:
+        page = get(PAGE_INPN, retries=1)
+    except Exception as e:  # noqa: BLE001
+        print(f'::warning::Page {PAGE_INPN} inaccessible ({e}) : derniers liens connus utilisés ; '
+              'une nouvelle version de TAXREF ne sera pas détectée tant que la page reste inaccessible.')
+        page = ''
+    bdc_url = (re.findall(r'href="(https://[^"]+/BDC\.zip)"', page) or [prev.get('bdc_url') or BDC_DEFAUT])[0]
     tax = re.findall(r'href="(https://taxref\.mnhn\.fr/api/sources/\d+/download)"', page)
-    if not tax:
-        sys.exit("Lien TaxRef introuvable sur la page INPN : la page a peut-être changé de structure. Vérifiez " + PAGE_INPN)
-    taxref_url = tax[0]
+    if page and not tax:
+        print('::warning::Lien TaxRef introuvable sur la page INPN (structure modifiée ?) : dernier lien connu utilisé.')
+    taxref_url = tax[0] if tax else (prev.get('taxref_url') or TAXREF_DEFAUT)
     print('BDC :', bdc_url, '\nTAXREF :', taxref_url)
-    bdc = get(bdc_url, binary=True)
+    try:
+        bdc = get(bdc_url, binary=True)
+    except Exception as e:  # noqa: BLE001
+        sys.exit(f"Téléchargement de la BDC-Statuts impossible ({e}). Si les serveurs de l'INPN refusent GitHub, lancer la mise à jour "
+                 "depuis un poste (python scripts/mise_a_jour.py --force) puis pousser docs/ et publier le classeur.")
     bdc_sha = sha(bdc)
     # La base n'est pas versionnée (trop lourde) : c'est sources.json qui dit ce qui a été publié en dernier.
     changed = a.force or not prev or bdc_sha != prev.get('bdc_sha256') or taxref_url != prev.get('taxref_url')
