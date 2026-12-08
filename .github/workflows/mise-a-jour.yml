@@ -32,7 +32,7 @@ jobs:
         run: |
           git config user.name "mise-a-jour-auto"
           git config user.email "actions@users.noreply.github.com"
-          git add docs data/sources.json data/veille.json data/derniere_verification.txt
+          git add docs data/sources.json data/veille.json data/derniere_verification.txt data/taxref_extrait.tsv.gz data/taxref_extrait_version.txt
           git commit -m "Données INPN : $MSG" || echo "Rien à valider"
           git push
       - name: Publier le classeur Excel et la base (release)

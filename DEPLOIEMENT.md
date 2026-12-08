@@ -50,6 +50,14 @@ Chaque espèce a sa propre adresse, par exemple `…/enjeux-especes-france/#t-38
 
 Ensuite, tout est automatique : **chaque lundi**, le workflow vérifie si l'INPN a publié une nouvelle version de la BDC-Statuts ou de TAXREF. Si oui, il met à jour le site et le classeur. Il surveille aussi les pages des listes rouges UICN France et ANBDD (Normandie). Quand une nouvelle liste y paraît, il ouvre un ticket (onglet **Issues**), car l'INPN l'intègre avec retard. GitHub vous prévient par e-mail.
 
+## Quand TAXREF change (environ une fois par an)
+Le site de l'INPN refuse les connexions venant des serveurs de GitHub pour la page des référentiels et pour TAXREF. Le fichier BDC-Statuts, lui, reste accessible. La mise à jour hebdomadaire suit donc la BDC-Statuts automatiquement. Pour TAXREF, elle utilise un extrait gardé dans le dépôt (`data/taxref_extrait.tsv.gz`).
+Quand l'INPN publie une nouvelle version de TAXREF, lancez une fois la mise à jour depuis votre ordinateur, puis poussez le résultat (ou demandez-le à Claude Code) :
+```
+pip install -r requirements.txt
+python scripts/mise_a_jour.py --force
+```
+
 ## Modifier l'application
 Après une modification de l'interface (`static/`), lancez `python scripts/export_static.py`, puis commit + push. Il est plus simple de demander à Claude Code de le faire. Les tests se lancent automatiquement à chaque envoi (onglet **Actions**).
 

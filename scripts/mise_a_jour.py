@@ -19,6 +19,8 @@ import argparse, glob, hashlib, json, os, re, subprocess, sys, tempfile, time, u
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'data')
 SOURCES = os.path.join(DATA, 'sources.json')
+EXTRAIT = os.path.join(DATA, 'taxref_extrait.tsv.gz')          # extrait TAXREF versionné (repli si taxref.mnhn.fr refuse l'accès)
+EXTRAIT_VERSION = os.path.join(DATA, 'taxref_extrait_version.txt')
 VEILLE = os.path.join(DATA, 'veille.json')
 PAGE_INPN = 'https://inpn.mnhn.fr/donnees-outils/referentiels-BDD'
 PAGES_VEILLE = {
@@ -111,17 +113,36 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         zb = os.path.join(tmp, 'BDC.zip'); open(zb, 'wb').write(bdc)
         zipfile.ZipFile(zb).extractall(os.path.join(tmp, 'bdc'))
-        zt = os.path.join(tmp, 'taxref.zip'); open(zt, 'wb').write(get(taxref_url, binary=True))
-        zipfile.ZipFile(zt).extractall(os.path.join(tmp, 'taxref'))
+        # TAXREF : téléchargement direct ; si taxref.mnhn.fr refuse l'accès (403 depuis GitHub Actions, constaté le 08/12/2026),
+        # on utilise l'extrait versionné data/taxref_extrait.tsv.gz (TAXREF change une fois par an).
         bdc_csv = sorted(glob.glob(os.path.join(tmp, 'bdc', '**', 'bdc_*_01.csv'), recursive=True)) or \
             sorted(glob.glob(os.path.join(tmp, 'bdc', '**', 'bdc*.csv'), recursive=True))
-        tx_txt = sorted(f for f in glob.glob(os.path.join(tmp, 'taxref', '**', 'TAXREFv*.txt'), recursive=True) if re.search(r'TAXREFv\d+\.txt$', f))
-        if not bdc_csv or not tx_txt:
-            sys.exit('Fichiers attendus introuvables dans les archives INPN (bdc_XX_01.csv, TAXREFvXX.txt).')
-        vb = re.search(r'bdc_(\d+)', os.path.basename(bdc_csv[0]), re.I); vt = re.search(r'TAXREFv(\d+)', tx_txt[-1])
-        version = f"BDC-Statuts v{vb.group(1) if vb else '?'} / TAXREF v{vt.group(1) if vt else '?'}"
+        if not bdc_csv:
+            sys.exit('Fichier bdc_XX_01.csv introuvable dans BDC.zip.')
+        vb = re.search(r'bdc_(\d+)', os.path.basename(bdc_csv[0]), re.I)
+        tx_src, extrait_out, vt = None, '', None
+        try:
+            zt = os.path.join(tmp, 'taxref.zip'); open(zt, 'wb').write(get(taxref_url, binary=True))
+            zipfile.ZipFile(zt).extractall(os.path.join(tmp, 'taxref'))
+            tx_txt = sorted(f for f in glob.glob(os.path.join(tmp, 'taxref', '**', 'TAXREFv*.txt'), recursive=True) if re.search(r'TAXREFv\d+\.txt$', f))
+            if tx_txt:
+                tx_src, extrait_out = tx_txt[-1], EXTRAIT
+                m = re.search(r'TAXREFv(\d+)', tx_src); vt = m.group(1) if m else '?'
+        except Exception as e:  # noqa: BLE001
+            print(f'::warning::TAXREF inaccessible ({e}) : extrait versionné utilisé.')
+        if tx_src is None:
+            if not os.path.exists(EXTRAIT):
+                sys.exit("TAXREF inaccessible et aucun extrait data/taxref_extrait.tsv.gz : lancer la mise à jour depuis un poste.")
+            tx_src = EXTRAIT
+            vt = open(EXTRAIT_VERSION, encoding='utf-8').read().strip() if os.path.exists(EXTRAIT_VERSION) else '?'
+        version = f"BDC-Statuts v{vb.group(1) if vb else '?'} / TAXREF v{vt}"
         py = sys.executable
-        subprocess.run([py, os.path.join(ROOT, 'scripts', 'build_db.py'), '--bdc', bdc_csv[0], '--taxref', tx_txt[-1], '--version', version], check=True)
+        cmd = [py, os.path.join(ROOT, 'scripts', 'build_db.py'), '--bdc', bdc_csv[0], '--taxref', tx_src, '--version', version]
+        if extrait_out:
+            cmd += ['--extrait-taxref', extrait_out]
+        subprocess.run(cmd, check=True)
+        if extrait_out:
+            open(EXTRAIT_VERSION, 'w', encoding='utf-8').write(vt + '\n')
     subprocess.run([py, os.path.join(ROOT, 'scripts', 'export_static.py')], check=True)
     subprocess.run([py, os.path.join(ROOT, 'scripts', 'build_excel.py')], check=True)
     json.dump({'bdc_url': bdc_url, 'bdc_sha256': bdc_sha, 'taxref_url': taxref_url, 'version': version, 'construit_le': stamp},

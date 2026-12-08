@@ -51,6 +51,7 @@ def main():
     ap.add_argument('--bdc', required=True); ap.add_argument('--taxref', required=True)
     ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'data', 'especes.db'))
     ap.add_argument('--version', default='', help='libellé de version des sources (ex. "BDC v18 / TAXREF v18")')
+    ap.add_argument('--extrait-taxref', default='', help="écrit aussi l'extrait TAXREF utile (taxons de métropole + synonymes) en .tsv.gz")
     a = ap.parse_args(); t0 = time.time()
 
     # ---------- TAXREF : taxons présents en métropole + synonymes ----------
@@ -62,6 +63,9 @@ def main():
     noms = tx[tx.CD_REF.isin(keep)][['LB_NOM', 'CD_NOM', 'CD_REF']].copy()
     noms['valide'] = (noms.CD_NOM == noms.CD_REF).astype(int)
     print(f'TAXREF : {len(val):,} taxons présents en métropole, {len(noms):,} noms (avec synonymes) ({time.time()-t0:.0f} s)')
+    if a.extrait_taxref:   # extrait versionné dans le dépôt : sert quand taxref.mnhn.fr refuse l'accès depuis GitHub Actions
+        tx[tx.CD_REF.isin(keep)].sort_values(['CD_REF', 'CD_NOM']).to_csv(a.extrait_taxref, sep='\t', index=False, compression={'method': 'gzip', 'mtime': 0})
+        print(f'Extrait TAXREF : {a.extrait_taxref} ({os.path.getsize(a.extrait_taxref)/1e6:.1f} Mo)')
 
     # ---------- BDC-Statuts ----------
     cols = ['CD_REF', 'CD_NOM', 'CD_TYPE_STATUT', 'LB_TYPE_STATUT', 'CODE_STATUT', 'LABEL_STATUT', 'RQ_STATUT', 'CD_SIG', 'CD_DOC',
