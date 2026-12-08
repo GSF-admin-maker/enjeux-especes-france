@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+# Base et classeur reconstruits chaque semaine : publiés en release, pas dans le dépôt (limite GitHub 100 Mo)
+data/especes.db
+data/especes.db.zip
+data/BD_Statuts_France.xlsx

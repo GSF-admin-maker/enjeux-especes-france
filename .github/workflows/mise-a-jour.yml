@@ -1,0 +1,56 @@
+name: Mise à jour hebdomadaire des données INPN
+on:
+  schedule:
+    - cron: '23 4 * * 1'        # chaque lundi vers 5 h 23 (heure de Paris en hiver)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Reconstruire même si les sources INPN n’ont pas changé'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  issues: write
+concurrency: { group: mise-a-jour, cancel-in-progress: false }
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pandas xlsxwriter
+      - id: maj
+        run: python scripts/mise_a_jour.py ${{ inputs.force && '--force' || '' }}
+      - name: Tests
+        if: steps.maj.outputs.changed == 'true'
+        run: python -m unittest discover tests -v
+      - name: Publier le site (commit de docs/)
+        env:
+          MSG: "${{ steps.maj.outputs.changed == 'true' && steps.maj.outputs.version || 'vérification hebdomadaire, sans changement' }}"
+        run: |
+          git config user.name "mise-a-jour-auto"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs data/sources.json data/veille.json data/derniere_verification.txt
+          git commit -m "Données INPN : $MSG" || echo "Rien à valider"
+          git push
+      - name: Publier le classeur Excel et la base (release)
+        if: steps.maj.outputs.changed == 'true'
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          VERSION: '${{ steps.maj.outputs.version }}'
+        run: |
+          TAG="donnees-$(date +%Y-%m-%d-%H%M)"
+          (cd data && zip -q especes.db.zip especes.db)
+          gh release create "$TAG" data/BD_Statuts_France.xlsx data/especes.db.zip \
+            --title "Données $VERSION ($(date +%d/%m/%Y))" \
+            --notes "Mise à jour automatique depuis l'INPN (https://inpn.mnhn.fr/donnees-outils/referentiels-BDD). Données sous Licence Ouverte Etalab 2.0." --latest
+      - name: Alerter sur les nouvelles listes rouges publiées
+        if: steps.maj.outputs.veille != ''
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          VEILLE: '${{ steps.maj.outputs.veille }}'   # passé par variable d'environnement (jamais interpolé dans le script)
+        run: |
+          printf 'De nouvelles publications sont apparues sur les pages suivies. Elles ne sont intégrées à la BDC-Statuts de l’INPN qu’avec retard : vérifier si une liste rouge doit être ajoutée à la main.\n\n%s\n' "$VEILLE" > corps.md
+          gh issue create --title "Nouvelle publication à vérifier ($(date +%d/%m/%Y))" --body-file corps.md

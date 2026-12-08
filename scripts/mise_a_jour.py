@@ -1,0 +1,119 @@
+"""Mise à jour automatique des données (lancée chaque semaine par .github/workflows/mise-a-jour.yml).
+
+    python scripts/mise_a_jour.py [--force]
+
+1. Lit la page officielle https://inpn.mnhn.fr/donnees-outils/referentiels-BDD et y repère les liens
+   « BDC Statuts » (BDC.zip) et « TaxRef ».
+2. Télécharge BDC.zip et compare son empreinte (SHA-256) à celle de la dernière construction
+   (data/sources.json). TAXREF n'est retéléchargé que si son lien a changé (nouvelle version).
+3. Si une source a changé (ou avec --force) : reconstruit la base (build_db.py), le site statique
+   (export_static.py) et le classeur Excel (build_excel.py).
+4. Veille : repère les nouvelles publications sur les pages UICN France et ANBDD (listes rouges),
+   qui ne sont intégrées dans la BDC qu'avec retard, pour ouvrir une alerte.
+
+Écrit les sorties GitHub Actions (changed, version, veille) si GITHUB_OUTPUT est défini.
+Bibliothèque standard + pandas + xlsxwriter.
+"""
+import argparse, glob, hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.request, zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, 'data')
+SOURCES = os.path.join(DATA, 'sources.json')
+VEILLE = os.path.join(DATA, 'veille.json')
+PAGE_INPN = 'https://inpn.mnhn.fr/donnees-outils/referentiels-BDD'
+PAGES_VEILLE = {
+    'UICN France – Liste rouge nationale': ('https://uicn.fr/especes/liste-rouge-france/', r'href="(https://uicn\.fr/(?:liste-rouge|wp-content)[^"#]+)"'),
+    'ANBDD – Listes rouges de Normandie': ('https://www.anbdd.fr/biodiversite/connaissance/listes-despeces-et-listes-rouges/', r'href="(https://www\.anbdd\.fr/publication/[^"#]+)"'),
+}
+UA = {'User-Agent': 'enjeux-especes-france (mise a jour hebdomadaire; donnees INPN Licence Ouverte)'}
+
+
+def get(url, binary=False, retries=3):
+    for k in range(retries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180) as r:
+                data = r.read()
+                return data if binary else data.decode('utf-8', 'replace')
+        except Exception as e:  # noqa: BLE001
+            if k == retries - 1:
+                raise
+            print(f'  nouvel essai ({e})'); time.sleep(10 * (k + 1))
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def sortie(**kv):
+    f = os.environ.get('GITHUB_OUTPUT')
+    for k, v in kv.items():
+        print(f'{k} = {v}')
+        if f:
+            with open(f, 'a', encoding='utf-8') as fh:
+                if '\n' in str(v):
+                    fh.write(f'{k}<<FIN\n{v}\nFIN\n')
+                else:
+                    fh.write(f'{k}={v}\n')
+
+
+def veille():
+    old = json.load(open(VEILLE, encoding='utf-8')) if os.path.exists(VEILLE) else {}
+    new, nouveautes = {}, []
+    for nom, (url, motif) in PAGES_VEILLE.items():
+        try:
+            liens = sorted(set(re.findall(motif, get(url))))
+        except Exception as e:  # noqa: BLE001
+            print(f'Veille {nom} : page inaccessible ({e})'); liens = old.get(nom, [])
+        new[nom] = liens
+        if nom in old:
+            nouveautes += [f'- {nom} : {l}' for l in liens if l not in old[nom]]
+    json.dump(new, open(VEILLE, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    return '\n'.join(nouveautes)
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--force', action='store_true'); a = ap.parse_args()
+    os.makedirs(DATA, exist_ok=True)
+    prev = json.load(open(SOURCES, encoding='utf-8')) if os.path.exists(SOURCES) else {}
+    page = get(PAGE_INPN)
+    bdc_url = (re.findall(r'href="(https://[^"]+/BDC\.zip)"', page) or ['https://assets.patrinat.fr/files/referentiel/BDC.zip'])[0]
+    tax = re.findall(r'href="(https://taxref\.mnhn\.fr/api/sources/\d+/download)"', page)
+    if not tax:
+        sys.exit("Lien TaxRef introuvable sur la page INPN : la page a peut-être changé de structure. Vérifiez " + PAGE_INPN)
+    taxref_url = tax[0]
+    print('BDC :', bdc_url, '\nTAXREF :', taxref_url)
+    bdc = get(bdc_url, binary=True)
+    bdc_sha = sha(bdc)
+    # La base n'est pas versionnée (trop lourde) : c'est sources.json qui dit ce qui a été publié en dernier.
+    changed = a.force or not prev or bdc_sha != prev.get('bdc_sha256') or taxref_url != prev.get('taxref_url')
+    nouveautes = veille()
+    stamp = time.strftime('%Y-%m-%d')
+    with open(os.path.join(DATA, 'derniere_verification.txt'), 'w', encoding='utf-8') as f:
+        f.write(f'Dernière vérification des sources INPN : {stamp}\n')
+    if not changed:
+        print('Aucune nouvelle version des sources INPN.')
+        sortie(changed='false', version=prev.get('version', ''), veille=nouveautes)
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        zb = os.path.join(tmp, 'BDC.zip'); open(zb, 'wb').write(bdc)
+        zipfile.ZipFile(zb).extractall(os.path.join(tmp, 'bdc'))
+        zt = os.path.join(tmp, 'taxref.zip'); open(zt, 'wb').write(get(taxref_url, binary=True))
+        zipfile.ZipFile(zt).extractall(os.path.join(tmp, 'taxref'))
+        bdc_csv = sorted(glob.glob(os.path.join(tmp, 'bdc', '**', 'bdc_*_01.csv'), recursive=True)) or \
+            sorted(glob.glob(os.path.join(tmp, 'bdc', '**', 'bdc*.csv'), recursive=True))
+        tx_txt = sorted(f for f in glob.glob(os.path.join(tmp, 'taxref', '**', 'TAXREFv*.txt'), recursive=True) if re.search(r'TAXREFv\d+\.txt$', f))
+        if not bdc_csv or not tx_txt:
+            sys.exit('Fichiers attendus introuvables dans les archives INPN (bdc_XX_01.csv, TAXREFvXX.txt).')
+        vb = re.search(r'bdc_(\d+)', os.path.basename(bdc_csv[0]), re.I); vt = re.search(r'TAXREFv(\d+)', tx_txt[-1])
+        version = f"BDC-Statuts v{vb.group(1) if vb else '?'} / TAXREF v{vt.group(1) if vt else '?'}"
+        py = sys.executable
+        subprocess.run([py, os.path.join(ROOT, 'scripts', 'build_db.py'), '--bdc', bdc_csv[0], '--taxref', tx_txt[-1], '--version', version], check=True)
+    subprocess.run([py, os.path.join(ROOT, 'scripts', 'export_static.py')], check=True)
+    subprocess.run([py, os.path.join(ROOT, 'scripts', 'build_excel.py')], check=True)
+    json.dump({'bdc_url': bdc_url, 'bdc_sha256': bdc_sha, 'taxref_url': taxref_url, 'version': version, 'construit_le': stamp},
+              open(SOURCES, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    sortie(changed='true', version=version, veille=nouveautes)
+
+
+if __name__ == '__main__':
+    main()

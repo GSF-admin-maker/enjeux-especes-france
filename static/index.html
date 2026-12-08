@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enjeux espèces France</title>
+<meta name="claude:search" content="Application de consultation des statuts officiels (listes rouges, protections, directives, ZNIEFF, CNPN) et du niveau d'enjeu de toutes les espèces de France métropolitaine. On cherche une espèce, on choisit une région et un département, on colle une liste d'inventaire et on exporte le tableau. Interface sobre vert sapin avec les couleurs UICN, à la manière d'une flore de terrain.">
+<meta name="description" content="Statuts officiels (listes rouges, protections, directives) et niveau d'enjeu des espèces patrimoniales de France, par région. Données INPN BDC-Statuts et TAXREF.">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,600;1,8..60,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <h1>Enjeux espèces — France</h1>
+  <p id="sub">Chargement des données…</p>
+  <div class="ctl">
+    <input id="q" type="search" placeholder="Nom scientifique, vernaculaire, famille ou n° CD_REF" autocomplete="off" aria-label="Rechercher une espèce">
+    <select id="reg" aria-label="Région"></select>
+    <select id="dep" aria-label="Département" disabled></select>
+    <select id="grp" aria-label="Groupe"><option value="">Tous les groupes</option></select>
+  </div>
+  <div class="row2">
+    <button class="chip" data-f="stat" aria-pressed="true">Avec au moins un statut</button>
+    <button class="chip" data-f="prot" aria-pressed="false">Protégées</button>
+    <button class="chip" data-f="n2k" aria-pressed="false">Natura 2000 (DH II/IV, DO I)</button>
+    <button class="chip" data-f="thr" aria-pressed="false">Menacées (CR/EN/VU)</button>
+    <button class="chip" data-f="cnpn" aria-pressed="false">Avis CNPN</button>
+    <button class="chip" data-f="pna" aria-pressed="false">PNA en cours</button>
+    <select id="dir" class="chip" aria-label="Directive" style="height:36px"><option value="">Directive : toutes</option><option>DH II</option><option>DH IV</option><option>DH V</option><option>DO I</option></select>
+    <button class="chip go" id="bList">Coller ma liste d'espèces</button>
+    <button class="chip" id="bClear">Tout effacer</button>
+  </div>
+</header>
+
+<section class="band" style="padding-bottom:8px">
+  <div class="sum">
+    <h2 id="title">—</h2>
+    <div class="row2" style="margin:0">
+      <button class="chip" id="bCsv" style="border-color:var(--line)">Exporter en CSV</button>
+      <button class="chip" id="bCopy" style="border-color:var(--line)">Copier pour Excel</button>
+    </div>
+  </div>
+  <div class="bar" id="bar" role="group" aria-label="Filtrer par classe d'enjeu"></div>
+  <div class="legend" id="legend"></div>
+  <div class="note" id="listInfo"></div>
+</section>
+
+<div class="tw">
+  <table class="stack">
+    <thead><tr>
+      <th data-s="nom">Taxon</th><th data-s="grp">Groupe</th><th data-s="lrn">LR nationale</th><th data-s="lrr" id="thLrr">LR régionale</th>
+      <th>Protection</th><th>Directives</th><th>Autres</th><th data-s="score" aria-sort="descending">Note</th><th data-s="score">Enjeu</th>
+    </tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+  <div class="empty" id="empty" hidden>Aucune espèce ne correspond. Élargissez la recherche ou retirez un filtre.</div>
+  <button class="more" id="more" hidden>Afficher 100 de plus</button>
+</div>
+
+<section class="band bareme">
+  <details>
+    <summary>Barème de calcul (modifiable)</summary>
+    <p class="note">Méthode du classeur BD_Statuts (onglet Calcul_Enjeu) : note = (protection nationale + régionale + départementale + directives) ÷ 3 + (ZNIEFF + liste rouge France + liste rouge régionale + PNA en cours) ÷ 3. Sans région choisie, seuls les critères nationaux comptent. Classes : 0 très faible, puis faible, modéré, fort, très fort selon les seuils ci-dessous.</p>
+    <h3>Points</h3><div class="bg" id="bgP"></div>
+    <h3>Seuils de classe (score ≥)</h3><div class="bg" id="bgS"></div>
+    <p><button class="chip" id="bReset" style="border-color:var(--line)">Revenir au barème par défaut</button></p>
+  </details>
+  <p class="src"><a id="xlsx" href="#">Télécharger le classeur Excel BD_Statuts (toutes les espèces, mis à jour automatiquement)</a></p>
+  <p class="src" id="srcNote">Sources : INPN / PatriNat, Base de connaissance « Statuts » (BDC-Statuts) et TAXREF. Périmètre : toutes les espèces et sous-espèces de TAXREF présentes en France métropolitaine. Mise à jour automatique chaque semaine dès que l'INPN publie une nouvelle version. Ce barème n'est pas réglementaire : l'enjeu sur un site s'ajuste à dire d'expert. Données INPN réutilisées sous <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte Etalab 2.0</a> ; l'application n'est pas un service officiel de l'INPN.</p>
+</section>
+
+<dialog id="dlg"><div class="dh"><div id="dhT"></div><div class="row2 noprint" style="margin:0;flex:none"><button class="chip" id="dPrint" style="border-color:var(--line)">Imprimer</button><button class="x" id="dX" aria-label="Fermer">×</button></div></div><div class="db" id="dB"></div></dialog>
+<dialog id="dlgL"><div class="dh"><h2>Coller ma liste d'espèces</h2><button class="x" id="lX" aria-label="Fermer">×</button></div>
+<div class="db"><p class="note">Une espèce par ligne, en nom scientifique (avec ou sans auteur), en nom vernaculaire ou en n° CD_REF, par exemple une liste d'inventaire copiée depuis Excel. Seule la première colonne d'une ligne est lue.</p>
+<textarea id="ta" placeholder="Triturus cristatus Laurenti, 1768&#10;Pie-grièche écorcheur&#10;Rana esculenta (synonyme)&#10;60295"></textarea>
+<p><button class="chip solid" id="lGo">Filtrer sur cette liste</button></p></div></dialog>
+
+<script src="scoring.js"></script>
+<script src="app.js"></script>
+<script>{const a=document.getElementById('xlsx');const m=location.hostname.match(/^([^.]+)\.github\.io$/);const repo=location.pathname.split('/').filter(Boolean)[0];if(m&&repo){a.href=`https://github.com/${m[1]}/${repo}/releases/latest/download/BD_Statuts_France.xlsx`}else if(document.documentElement.dataset.static==='1'){a.parentNode.hidden=true}else{a.href='BD_Statuts_France.xlsx'}}</script>
+</body>
+</html>
