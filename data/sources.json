@@ -1,0 +1,7 @@
+{
+ "bdc_url": "https://assets.patrinat.fr/files/referentiel/BDC.zip",
+ "bdc_sha256": "d6da161a107784cbbbf4e02c0a9304ad4900d8cc8447ac91b6a7230b3b2e3716",
+ "taxref_url": "https://taxref.mnhn.fr/api/sources/454260/download",
+ "version": "BDC-Statuts v18 / TAXREF v18",
+ "construit_le": "2026-12-14"
+}
