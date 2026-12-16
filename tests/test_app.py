@@ -47,8 +47,26 @@ class TestBase(unittest.TestCase):
 
     def test_cnpn(self):
         n = self.q("SELECT COUNT(DISTINCT cd_ref) FROM statut WHERE code='CNPN1'")[0][0]
-        self.assertGreater(n, 500)                          # arrêté du 6 janvier 2020 : 1 383 taxons, dont ~600 présents en métropole
+        # annexe « Métropole » de l'arrêté du 6 janvier 2020 : 458 lignes, dont 429 taxons présents en métropole selon TAXREF.
+        # La BDC v18 en donnait 608 : elle attribue à la France entière les espèces listées pour un seul territoire d'outre-mer.
+        self.assertTrue(400 < n < 470, n)
         self.assertTrue(self.q("SELECT 1 FROM statut WHERE cd_ref=212 AND code='CNPN1'"))   # Sonneur à ventre jaune
+        self.assertFalse(self.q("SELECT 1 FROM statut WHERE cd_ref=3807 AND code='CNPN1'"))  # Pie-grièche écorcheur : pas dans l'annexe Métropole
+
+    def test_sources_complementaires(self):
+        q = lambda cd, t, terr: self.q("SELECT code FROM statut WHERE cd_ref=? AND type=? AND territoire=?", cd, t, terr)
+        nat = 'France métropolitaine (Territoire)'
+        self.assertEqual(q(65312, 'LRR', 'Normandie'), [('CR*',)])     # Sympetrum danae, LRR odonates Normandie
+        self.assertEqual(q(79278, 'LRR', 'Normandie'), [('VU',)])      # Lézard vivipare, LRR reptiles Normandie 2022
+        self.assertEqual(q(79278, 'LRN', nat), [('NT',)])              # Lézard vivipare, LRN 2026
+        self.assertEqual(q(851674, 'LRN', nat), [('LC',)])             # Couleuvre helvétique, LRN 2026
+        self.assertEqual(q(199425, 'LRN', nat), [('NT',)])             # Tarier pâtre, LRN oiseaux 2016
+        self.assertEqual(q(60360, 'LRN', nat), [('NT',)])              # Sérotine commune, LRN mammifères 2017
+        self.assertGreater(self.q("SELECT COUNT(DISTINCT cd_ref) FROM statut s JOIN taxon t USING(cd_ref) WHERE s.type='LRR' AND s.territoire='Normandie' AND t.groupe='Oiseaux'")[0][0], 150)
+
+    def test_pna_echus(self):
+        # PNA chiroptères 2016-2025 : terminé en 2026
+        self.assertFalse(self.q("SELECT 1 FROM statut WHERE cd_ref=60360 AND type='PNA'"))
 
     def test_dh_prioritaire(self):
         self.assertTrue(self.q("SELECT 1 FROM statut WHERE type='DH' AND libelle='Annexe II prioritaire'"))

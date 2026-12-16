@@ -54,3 +54,13 @@ Résumé de la conversation d'origine, pour reprendre le travail dans Claude Cod
 - **Barème** : abandon de la grille provisoire (points 0-4) au profit de la méthode du classeur BD_Statuts (moyennes protection et responsabilité).
 - **Listes publiées hors BDC** (PDF ANBDD, chapitres UICN récents) : la veille les signale, mais leur intégration reste manuelle.
 - **Enjeu calculé** = enjeu patrimonial a priori. Sur site, il reste à ajuster (effectifs, reproduction, fonctionnalité).
+
+## 16/12/2026 — retours de l'utilisateur sur les statuts
+- LRR Normandie : intégration des 9 tableaux officiels ANBDD (oiseaux nicheurs 2024 manquaient dans la BDC v18).
+- LRN : liste rouge reptiles et amphibiens de France hexagonale 2026 (UICN) ; Couleuvre helvétique LC, Lézard vivipare NT (LC en 2015). Corrections sourcées : Sérotine commune NT (2017), Tarier pâtre NT (2016), absents de la BDC v18.
+- Lézard vivipare, LRR Normandie : VU dans la BDC **et** dans le tableau ANBDD 2022 ; c'est la LRN qui changeait (NT en 2026). À confirmer avec l'utilisateur.
+- Sympetrum danae : CR* bien présent en LRR Normandie mais ignoré par le calcul (CR* absent de l'ordre des catégories) ; corrigé partout.
+- PNA échus (ex. chiroptères 2016-2025) : reclassés « terminé ».
+- CNPN : la BDC attribue à toute la France les espèces listées pour l'outre-mer ; remplacée par l'annexe Métropole (429 taxons au lieu de 608). Légifrance (lien de l'utilisateur) refuse les robots : texte consolidé lu sur AIDA-INERIS ; l'arrêté du 9 juin 2026 n'a retiré que 3 plantes corses.
+- Sérotine commune : la fiche et le tableau s'affichaient correctement sur le site ; ce qui manquait était la LRN (NT) et la LRR Normandie.
+- Flore ZH / EEE : non fait, le fichier « BD statut flore » annoncé n'était pas joint.

@@ -28,9 +28,10 @@
     S1: 1, S2: 2.5, S3: 4,
   };
   const CLASSES = ['Très faible', 'Faible', 'Modéré', 'Fort', 'Très fort'];
-  const LR_ORDER = { CR: 5, EN: 4, VU: 3, NT: 2, LC: 1, DD: 0.5, NA: 0.2, NE: 0.1, RE: 0.3 };
-  const isThr = c => c === 'CR' || c === 'EN' || c === 'VU';
+  const LR_ORDER = { CR: 5, 'CR*': 5, EN: 4, VU: 3, NT: 2, LC: 1, DD: 0.5, NA: 0.2, NE: 0.1, RE: 0.3 };
+  const isThr = c => c === 'CR' || c === 'CR*' || c === 'EN' || c === 'VU';
   const worse = (a, b) => (LR_ORDER[b] || 0) > (LR_ORDER[a] || 0) ? b : a;
+  const lrP = (P, c) => P[c === 'CR*' ? 'CR' : c] || 0;   // CR* (présumé disparu) se compte comme CR
   const r2 = x => Math.round(x * 100) / 100;
 
   /* ctx : { reg: index | null, dep: index | null } (index dans meta.territoires) — null/null = enjeu national */
@@ -70,7 +71,7 @@
       const s = terr(t, ctx);
       const C = {
         pn: pnP(t), pr: s.pr ? P.PR : 0, pd: s.pd ? P.PD : 0, dir: dirP(t),
-        z: s.z ? P.ZDET : 0, lrn: P[t[9]] || 0, lrr: P[s.lrr] || 0, pna: t[14] === 1 ? P.PNA : 0,
+        z: s.z ? P.ZDET : 0, lrn: lrP(P, t[9]), lrr: lrP(P, s.lrr), pna: t[14] === 1 ? P.PNA : 0,
       };
       const prot = r2((C.pn + C.pr + C.pd + C.dir) / P.DIV), resp = r2((C.z + C.lrn + C.lrr + C.pna) / P.DIV);
       return { s: r2(prot + resp), prot, resp, C, terr: s };

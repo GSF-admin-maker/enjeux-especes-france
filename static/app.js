@@ -15,7 +15,7 @@ const SLAB = { S1: 'Faible jusqu’à', S2: 'Modéré jusqu’à', S3: 'Fort jus
 let P = { ...DEFAULT }; try { Object.assign(P, JSON.parse(localStorage.getItem('enj-bareme-v2') || '{}')) } catch (e) {}
 let META, S, TX = [], BYCD = new Map(), view = [], shown = 100, sort = { k: 'score', d: -1 }, cls = new Set([0, 1, 2, 3, 4]), flt = { prot: 0, n2k: 0, thr: 0, cnpn: 0, pna: 0, stat: 1 }, list = null, NOMS = null;
 const rescore = () => { S = Scoring.make(P, META) };
-const badge = c => c ? `<span class="b ${esc(c)}">${esc(c)}</span>` : '<span class="note">—</span>';
+const badge = c => c ? `<span class="b ${esc(c.replace('*', ''))}" title="${c === 'CR*' ? 'CR* : en danger critique, présumé disparu' : ''}">${esc(c)}</span>` : '<span class="note">—</span>';
 const ebadge = k => `<span class="e e${k}">${CL[k]}</span>`;
 
 async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status + ' sur ' + u); return r.json() }
@@ -100,7 +100,7 @@ function run() {
   const missTerms = T.filter((_, i) => !hits[i]);
   showMiss(missTerms, listMiss, splitWords ? T : null);
   if (T.length && !SYN && missTerms.length) noms().then(() => run()).catch(() => {});   // vérifier aussi les synonymes
-  const lrk = c => (P[c] || 0) + (c ? .01 : 0);
+  const lrk = c => (P[c === 'CR*' ? 'CR' : c] || 0) + (c ? .01 : 0);
   const K = { nom: o => o.t[1], grp: o => META.groups[o.t[4]], lrn: o => lrk(o.t[9]), lrr: o => lrk(o.r.terr.lrr), score: o => o.s };
   const f = K[sort.k];
   out.sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.d || a.t[1].localeCompare(b.t[1]) });
@@ -230,7 +230,7 @@ function loadExcelJS() {
 // Couleurs reprises du classeur BD_Statuts (mises en forme conditionnelles de l'onglet Tableau)
 const XL = {
   head: 'FF9CE09F', article: 'FFFCE4D6', annexe: 'FFDDEBF7', oui: 'FFFFF2CC',
-  lr: { RE: ['FF5A1963', 'FFFFFFFF', 1], CR: ['FFD3001B', 'FFFFFFFF', 1], EN: ['FFFBBF00', 'FF000000', 1], VU: ['FFFFED00', 'FF000000', 1], NT: ['FFFBF2CA', 'FF000000', 0], LC: ['FFDEEDD3', 'FF000000', 0] },
+  lr: { RE: ['FF5A1963', 'FFFFFFFF', 1], CR: ['FFD3001B', 'FFFFFFFF', 1], 'CR*': ['FFD3001B', 'FFFFFFFF', 1], EN: ['FFFBBF00', 'FF000000', 1], VU: ['FFFFED00', 'FF000000', 1], NT: ['FFFBF2CA', 'FF000000', 0], LC: ['FFDEEDD3', 'FF000000', 0] },
   enjeu: { 'Très fort': ['FFAE769F', 1], 'Fort': ['FFED6565', 1], 'Modéré': ['FFFEBE2E', 0], 'Faible': ['FFFFFF79', 0], 'Très faible': ['FFFFFFBD', 0] },
 };
 async function exportExcel(btn) {

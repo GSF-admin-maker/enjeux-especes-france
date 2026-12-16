@@ -31,3 +31,14 @@ assert.strictEqual(s.score(pieGrieche, { reg: 5, dep: null }).terr.lrr, 'EN');
 // Seuils
 assert.deepStrictEqual([0, 0.5, 1, 1.05, 2.5, 2.51, 4, 4.01].map(x => S.CLASSES[s.klass(x)]), ['Très faible', 'Faible', 'Faible', 'Modéré', 'Modéré', 'Fort', 'Fort', 'Très fort']);
 console.log('scoring : tous les tests passent');
+
+// CR* (présumé disparu) : compté comme CR (5 points) — Sympetrum danae, LRR Normandie CR*, LRN VU, ZNIEFF, PNA en cours
+{
+  const sd = [65312, 'Sympetrum danae', '', '', 0, '', 'Présent', '', '', 'VU', '', '', '', '', 1, 0, '', '', [0, 0, 'CR*', 1, 3, 'Oui'], ''];
+  const r = s.score(sd, { reg: 0, dep: null });
+  assert.strictEqual(r.terr.lrr, 'CR*');
+  assert.strictEqual(r.C.lrr, 5);
+  assert.strictEqual(r.s, 4.33);
+  assert.strictEqual(S.CLASSES[s.klass(r.s)], 'Très fort');
+}
+console.log('CR* : OK');

@@ -101,7 +101,12 @@ def main():
                  "depuis un poste (python scripts/mise_a_jour.py --force) puis pousser docs/ et publier le classeur.")
     bdc_sha = sha(bdc)
     # La base n'est pas versionnée (trop lourde) : c'est sources.json qui dit ce qui a été publié en dernier.
-    changed = a.force or not prev or bdc_sha != prev.get('bdc_sha256') or taxref_url != prev.get('taxref_url')
+    # Les sources complémentaires (listes rouges régionales ANBDD, LRN récentes, CNPN métropole) sont versionnées dans le dépôt :
+    # leur modification déclenche aussi une reconstruction.
+    comp = os.path.join(ROOT, 'sources_complementaires', 'complements.csv')
+    comp_sha = sha(open(comp, 'rb').read()) if os.path.exists(comp) else ''
+    changed = (a.force or not prev or bdc_sha != prev.get('bdc_sha256') or taxref_url != prev.get('taxref_url')
+               or comp_sha != prev.get('complements_sha256', ''))
     nouveautes = veille()
     stamp = time.strftime('%Y-%m-%d')
     with open(os.path.join(DATA, 'derniere_verification.txt'), 'w', encoding='utf-8') as f:
@@ -145,7 +150,7 @@ def main():
             open(EXTRAIT_VERSION, 'w', encoding='utf-8').write(vt + '\n')
     subprocess.run([py, os.path.join(ROOT, 'scripts', 'export_static.py')], check=True)
     subprocess.run([py, os.path.join(ROOT, 'scripts', 'build_excel.py')], check=True)
-    json.dump({'bdc_url': bdc_url, 'bdc_sha256': bdc_sha, 'taxref_url': taxref_url, 'version': version, 'construit_le': stamp},
+    json.dump({'bdc_url': bdc_url, 'bdc_sha256': bdc_sha, 'taxref_url': taxref_url, 'complements_sha256': comp_sha, 'version': version, 'construit_le': stamp},
               open(SOURCES, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     sortie(changed='true', version=version, veille=nouveautes)
 

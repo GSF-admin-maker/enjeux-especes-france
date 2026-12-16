@@ -22,7 +22,7 @@ def connect():
     return con
 
 
-LR_ORDER = {'CR': 5, 'EN': 4, 'VU': 3, 'NT': 2, 'LC': 1, 'DD': 0.5, 'NA': 0.2, 'NE': 0.1, 'RE': 0.3}
+LR_ORDER = {'CR': 5, 'CR*': 5, 'EN': 4, 'VU': 3, 'NT': 2, 'LC': 1, 'DD': 0.5, 'NA': 0.2, 'NE': 0.1, 'RE': 0.3}
 DH_ORDER = ['Annexe II prioritaire', 'Annexe II', 'Annexe IV', 'Annexe V']
 ROMAN = {'CDH2': 'II', 'CDH4': 'IV', 'CDH5': 'V'}
 DOC = {'CDO1': 'I', 'CDO21': 'II/1', 'CDO22': 'II/2', 'CDO31': 'III/1', 'CDO32': 'III/2'}

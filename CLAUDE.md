@@ -48,6 +48,16 @@ Format compact d'un taxon (`/api/taxa`, `docs/data/taxa.json`) : il est décrit 
 - Hors BDC, non disponibles, colonnes laissées vides : priorité d'action publique nationale, SCAP nationale et régionale.
 - Décalage connu : la BDC intègre les nouvelles listes avec retard (exemples : LR nationale reptiles-amphibiens 2026, LR Normandie oiseaux nicheurs 2025, poissons 2026). La veille hebdomadaire ouvre une issue GitHub dès qu'une publication apparaît sur les pages UICN ou ANBDD. L'intégration d'une liste publiée seulement en PDF reste manuelle.
 
+### Sources complémentaires (hors BDC ou plus récentes) — `sources_complementaires/`
+Préparées par `python scripts/importer_sources.py` (à relancer quand on ajoute ou met à jour un fichier) → `complements.csv`, fusionné par `build_db.py` :
+- `anbdd/*.xlsx` : 9 listes rouges régionales de Normandie (ANBDD) ; remplacent la LRR Normandie de la BDC pour les taxons cités (oiseaux nicheurs 2024 absents de la BDC v18) ;
+- `uicn/lrn_reptiles_amphibiens_2026.xlsx` : LRN reptiles et amphibiens de France hexagonale 2026 (UICN), prioritaire sur la LRN 2015 de la BDC ; les lignes « pop. » sont ignorées ;
+- `corrections_lrn.csv` : catégories LRN manquantes dans la BDC v18, une ligne par taxon avec la source (Sérotine commune NT 2017, Tarier pâtre NT 2016) ;
+- `cnpn/arrete_2020-01-06_metropole_aida.tsv` : **annexe Métropole** de l'arrêté CNPN (version consolidée AIDA-INERIS ; Légifrance refuse les robots). Elle **remplace** le code `CNPN1` de la BDC, qui attribue à « France (État) » des espèces listées pour un seul territoire d'outre-mer (608 taxons au lieu de 429).
+Colonne `remplace` : `taxon` (même taxon, type, territoire) ou `liste` (toute la liste BDC de même type et code). Une modification de `complements.csv` déclenche la reconstruction hebdomadaire (empreinte dans `data/sources.json`).
+- **PNA échus** : un PNA « en cours » dont la période se termine avant l'année en cours (« 2016-2025 ») est reclassé « terminé » par `build_db.py`.
+- **CR\*** (présumé disparu) : affiché tel quel, compté comme CR (5 points) dans l'application et le classeur.
+
 ### Pièges connus
 - Lire avec `keep_default_na=False` : sinon le code liste rouge « NA » devient une valeur manquante.
 - `CR*` (présumé disparu) se classe comme CR.
@@ -122,7 +132,8 @@ Toute modification du calcul passe par `static/scoring.js` **et** par `scripts/b
 - Poste Windows.
 
 ## Pistes d'évolution
-- Intégrer les listes rouges publiées hors BDC (PDF ANBDD, UICN récents) via un dossier `sources_complementaires/` (CSV : cd_ref ou nom, territoire, code), fusionné par build_db.
+- Flore : colonnes ZH (arrêté du 24 juin 2008, annexe II table A, sous-espèces comprises) et EEE (avérée / potentielle) — en attente du classeur « BD statut flore » de l'utilisateur pour la source EEE et la mise en page.
+- Autres listes rouges nationales récentes publiées hors BDC (à ajouter dans `sources_complementaires/`).
 - Enjeux régionaux officiels (ex. DREAL Occitanie) à charger dans l'onglet Enjeu et dans l'application.
 - Priorité d'action publique et SCAP : chercher une source INPN téléchargeable.
 - Enjeu local (stationnel) à dire d'expert, avec saisie dans l'application.

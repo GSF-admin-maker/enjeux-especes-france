@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from territoires import NOUVELLES, ANCIENNES, DEPARTEMENTS, NAT_ETAT, NAT_TERR  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LR_ORDER = {'CR': 5, 'EN': 4, 'VU': 3, 'NT': 2, 'LC': 1, 'DD': 0.5, 'NA': 0.2, 'NE': 0.1, 'RE': 0.3}
+LR_ORDER = {'CR': 5, 'CR*': 5, 'EN': 4, 'VU': 3, 'NT': 2, 'LC': 1, 'DD': 0.5, 'NA': 0.2, 'NE': 0.1, 'RE': 0.3}
 DH_ORDER = ['Annexe II prioritaire', 'Annexe II', 'Annexe IV', 'Annexe V']
 ABREV = {'reg': 'anc_reg_', 'anc': 'dept_'}
 
@@ -164,10 +164,10 @@ def main():
         ('Procédure :', "Dans « Formulaire », choisir la nouvelle région, puis l'ancienne région, puis le département (listes déroulantes dépendantes). Coller la liste des noms scientifiques à partir de la cellule A5 (binôme ou trinôme, avec ou sans auteur ; les synonymes TAXREF sont reconnus). Les onglets « Statuts » et « Tableau » se remplissent automatiquement. "
                         f"Le formulaire accepte jusqu'à {N} noms."),
         ('Critères :', "Dans « Statuts », les cases « OUI » au-dessus de chaque statut (colonnes K, N, Q, V, Y) permettent d'exclure un critère du calcul de l'enjeu : passer la case à « NON » dans la liste déroulante. Aucune macro n'est nécessaire."),
-        ('Calcul de l’enjeu :', "Note = (protection nationale + régionale + départementale + directives) ÷ 3 + (ZNIEFF + liste rouge France + liste rouge régionale + PNA en cours) ÷ 3. Protection nationale : articles 1 à 3 = 4, autres articles = 3 ; protection régionale ou départementale = 4 ; DH annexe II ou IV = 4, II prioritaire = 5, V = 1, DO annexe I = 4 ; ZNIEFF déterminante = 1 ; listes rouges CR 5, EN 4, VU 3, NT 2 ; PNA en cours = 4. Classes : 0 très faible, ≤ 1 faible, ≤ 2,5 modéré, ≤ 4 fort, > 4 très fort."),
+        ('Calcul de l’enjeu :', "Note = (protection nationale + régionale + départementale + directives) ÷ 3 + (ZNIEFF + liste rouge France + liste rouge régionale + PNA en cours) ÷ 3. Protection nationale : articles 1 à 3 = 4, autres articles = 3 ; protection régionale ou départementale = 4 ; DH annexe II ou IV = 4, II prioritaire = 5, V = 1, DO annexe I = 4 ; ZNIEFF déterminante = 1 ; listes rouges CR et CR* (présumé disparu) 5, EN 4, VU 3, NT 2 ; PNA en cours = 4. Classes : 0 très faible, ≤ 1 faible, ≤ 2,5 modéré, ≤ 4 fort, > 4 très fort."),
         ('Corrections :', "Par rapport au classeur de référence (amphibiens) : critère ZNIEFF réellement compté (il ne l'était jamais) ; Directive Oiseaux annexe I comptée ; protection nationale article 1 (flore) comptée ; liste rouge et protection régionales : nouvelle région prioritaire, sinon ancienne région (au lieu d'une concaténation) ; seuils de classe sans trou entre 1 et 1,1 ; références cassées réparées (sensibilité régionale)."),
         ('Vérifications :', "Vérifier dans « Formulaire » que tous les noms sont reconnus (colonne C). Un nom non reconnu est absent de TAXREF pour la métropole ou mal orthographié. Vérifier aussi l'enjeu au regard de la situation locale : l'enjeu calculé est un enjeu patrimonial a priori, l'« enjeu local » reste à dire d'expert."),
-        ('Sources :', f"INPN / PatriNat — {meta['version_sources']} (https://inpn.mnhn.fr/donnees-outils/referentiels-BDD), données sous Licence Ouverte Etalab 2.0. Classeur généré automatiquement le {meta['construit_le']}. Non disponibles dans la BDC-Statuts actuelle : priorité d'action publique nationale, SCAP nationale et régionale (colonnes laissées vides)."),
+        ('Sources :', f"INPN / PatriNat — {meta['version_sources']} (https://inpn.mnhn.fr/donnees-outils/referentiels-BDD), données sous Licence Ouverte Etalab 2.0. Sources complémentaires officielles, prioritaires sur la BDC quand elles sont plus récentes : listes rouges régionales de Normandie (ANBDD, dont oiseaux nicheurs 2024, poissons 2025, scarabéides 2026), Liste rouge nationale des reptiles et amphibiens de France hexagonale (UICN, 2026), catégories nationales absentes de la BDC (Sérotine commune, Tarier pâtre), annexe Métropole de l'arrêté du 6 janvier 2020 (avis du CNPN). Les PNA dont la période est échue sont comptés comme terminés. Classeur généré automatiquement le {meta['construit_le']}. Non disponibles dans la BDC-Statuts actuelle : priorité d'action publique nationale, SCAP nationale et régionale (colonnes laissées vides)."),
     ]
     r = 3
     for lab, body in txt:
@@ -278,7 +278,7 @@ def main():
         st.data_validation(f'{col}{S1}:{col}{SL}', {'validate': 'list', 'source': ['OUI', 'NON']})
     for t, bg, fg in [('Très fort', '#8E1B1B', '#FFFFFF'), ('Fort', '#E0662A', '#FFFFFF'), ('Modéré', '#F2C94C', '#000000'), ('Faible', '#B7D9BD', '#000000'), ('Très faible', '#E6E9E6', '#000000')]:
         st.conditional_format(f'G{S1}:G{SL}', {'type': 'cell', 'criteria': '==', 'value': f'"{t}"', 'format': F(bg_color=bg, font_color=fg, bold=True)})
-    for t, bg, fg in [('CR', '#D81E05', '#FFFFFF'), ('EN', '#FC7F3F', '#000000'), ('VU', '#F9E814', '#000000'), ('NT', '#CCE226', '#000000'), ('LC', '#60C659', '#000000')]:
+    for t, bg, fg in [('CR', '#D81E05', '#FFFFFF'), ('CR*', '#D81E05', '#FFFFFF'), ('EN', '#FC7F3F', '#000000'), ('VU', '#F9E814', '#000000'), ('NT', '#CCE226', '#000000'), ('LC', '#60C659', '#000000')]:
         for rng in [f'I{S1}:J{SL}', f'AJ{S1}:AK{SL}']:
             st.conditional_format(rng, {'type': 'cell', 'criteria': '==', 'value': f'"{t}"', 'format': F(bg_color=bg, font_color=fg, bold=True)})
     st.freeze_panes(2, 6)
@@ -315,7 +315,7 @@ def main():
             else:
                 tb.write_blank(i - 1, j, None, fmt_)
     L1 = N + 1
-    for t, bg, fg, b in [('RE', '#5A1963', '#FFFFFF', 1), ('CR', '#D3001B', '#FFFFFF', 1), ('EN', '#FBBF00', '#000000', 1), ('VU', '#FFED00', '#000000', 1), ('NT', '#FBF2CA', '#000000', 0), ('LC', '#DEEDD3', '#000000', 0)]:
+    for t, bg, fg, b in [('RE', '#5A1963', '#FFFFFF', 1), ('CR', '#D3001B', '#FFFFFF', 1), ('CR*', '#D3001B', '#FFFFFF', 1), ('EN', '#FBBF00', '#000000', 1), ('VU', '#FFED00', '#000000', 1), ('NT', '#FBF2CA', '#000000', 0), ('LC', '#DEEDD3', '#000000', 0)]:
         tb.conditional_format(f'C2:D{L1}', {'type': 'cell', 'criteria': '==', 'value': f'"{t}"', 'format': wb.add_format({'bg_color': bg, 'font_color': fg, 'bold': b})})
     tb.conditional_format(f'E2:G{L1}', {'type': 'formula', 'criteria': '=NOT(ISERROR(SEARCH("Article",E2)))', 'format': wb.add_format({'bg_color': '#FCE4D6'})})
     tb.conditional_format(f'H2:H{L1}', {'type': 'formula', 'criteria': '=NOT(ISERROR(SEARCH("Annexe",H2)))', 'format': wb.add_format({'bg_color': '#DDEBF7'})})
@@ -452,9 +452,9 @@ def main():
             # CORRIGÉ : Directive Oiseaux annexe I comptée comme DH annexe II
             'W': gz(f'IF(Statuts!V{i}="OUI",IF(Statuts!W{i}="",0,IF(Statuts!W{i}="Annexe IV",4,IF(Statuts!W{i}="Annexe II",4,IF(Statuts!W{i}="Annexe II prioritaire",5,IF(Statuts!W{i}="Annexe V",1,IF(Statuts!W{i}="Annexe I (Directive Oiseaux)",4,0)))))),0)', '0'),
             'X': gz(f'IF(AND(Statuts!Y{i}="OUI",Statuts!Z{i}="Déterminante ZNIEFF"),1,0)', '0'),
-            'Y': gz(f'IF(Statuts!I{i}="CR",5,IF(Statuts!I{i}="EN",4,IF(Statuts!I{i}="VU",3,IF(Statuts!I{i}="NT",2,0))))', '0'),
+            'Y': gz(f'IF(OR(Statuts!I{i}="CR",Statuts!I{i}="CR*"),5,IF(Statuts!I{i}="EN",4,IF(Statuts!I{i}="VU",3,IF(Statuts!I{i}="NT",2,0))))', '0'),
             # CORRIGÉ : 0 (et non "") quand pas de liste rouge régionale, pour ne pas casser la moyenne
-            'Z': gz(f'IF(Statuts!J{i}="CR",5,IF(Statuts!J{i}="EN",4,IF(Statuts!J{i}="VU",3,IF(Statuts!J{i}="NT",2,0))))', '0'),
+            'Z': gz(f'IF(OR(Statuts!J{i}="CR",Statuts!J{i}="CR*"),5,IF(Statuts!J{i}="EN",4,IF(Statuts!J{i}="VU",3,IF(Statuts!J{i}="NT",2,0))))', '0'),
             'AA': gz(f'IF(Statuts!T{i}="",0,4)', '0'),
             'AB': gz(f'ROUND((T{i}+U{i}+V{i}+W{i})/3,2)'), 'AC': gz(f'ROUND((X{i}+Y{i}+Z{i}+AA{i})/3,2)'), 'AD': gz(f'AB{i}+AC{i}'),
             'AE': gz(f'IFERROR(VLOOKUP({S}&"_"&$AE$2,Base!$CF:$CK,6,FALSE),"")'), 'AF': gz(f'IFERROR(VLOOKUP({S}&"_"&$AF$2,Base!$CF:$CK,6,FALSE),"")'),

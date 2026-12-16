@@ -46,11 +46,45 @@ def clean(s):
     return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', s or ''))).strip()
 
 
+def complements(df, tx, keep, chemin):
+    """Ajoute les statuts de sources_complementaires/complements.csv et retire les statuts BDC qu'ils remplacent.
+    remplace = « taxon » : mêmes taxon, type et territoire ; « liste » : toute la liste BDC de même type et même code."""
+    vide = pd.DataFrame(columns=['cd_doc', 'citation', 'url'])
+    if not chemin or not os.path.exists(chemin):
+        print('Sources complémentaires : aucune'); return df, vide
+    sc = pd.read_csv(chemin, dtype=str, keep_default_na=False)
+    ref = dict(zip(tx.CD_NOM, tx.CD_REF))
+    sc['CD_REF'] = sc.cd_nom.map(ref)
+    sc = sc[sc.CD_REF.isin(keep)].copy()
+    n0 = len(df)
+    for typ, code in sc[sc.remplace == 'liste'][['type', 'code']].drop_duplicates().itertuples(index=False):
+        df = df[~((df.CD_TYPE_STATUT == typ) & (df.CODE_STATUT == code))]
+    cles = set(zip(sc[sc.remplace == 'taxon'].CD_REF, sc[sc.remplace == 'taxon'].type, sc[sc.remplace == 'taxon'].territoire))
+    df = df[[k not in cles for k in zip(df.CD_REF, df.CD_TYPE_STATUT, df.territoire)]]
+    retires = n0 - len(df)
+    docs = sc[['liste', 'source', 'url']].drop_duplicates('liste').reset_index(drop=True)
+    docs['cd_doc'] = ['SC%02d' % i for i in range(len(docs))]
+    num = dict(zip(docs.liste, docs.cd_doc))
+    lib = {'LRN': 'Liste rouge nationale', 'LRR': 'Liste rouge régionale', 'REGLSO': 'Réglementation sans objet'}
+    add = pd.DataFrame({'CD_REF': sc.CD_REF, 'CD_NOM': sc.cd_nom, 'CD_TYPE_STATUT': sc.type, 'LB_TYPE_STATUT': sc.type.map(lib).fillna(sc.type),
+                        'CODE_STATUT': sc.code, 'LABEL_STATUT': sc.liste, 'RQ_STATUT': 'Source complémentaire : ' + sc.liste,
+                        'niveau': sc.niveau, 'territoire': sc.territoire, 'CD_DOC': sc.liste.map(num),
+                        'libelle': [c if t.startswith('LR') else 'Annexe Métropole' for t, c in zip(sc.type, sc.code)]})
+    add = add.drop_duplicates(['CD_REF', 'CD_TYPE_STATUT', 'CODE_STATUT', 'territoire', 'CD_DOC'])
+    df = pd.concat([df, add], ignore_index=True)
+    docs_out = pd.DataFrame({'cd_doc': docs.cd_doc, 'citation': docs.source + ' — ' + docs.liste, 'url': docs.url})
+    print(f'Sources complémentaires : {len(add):,} statuts ajoutés, {retires:,} statuts BDC remplacés ({len(docs)} listes)')
+    return df, docs_out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--bdc', required=True); ap.add_argument('--taxref', required=True)
     ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'data', 'especes.db'))
     ap.add_argument('--version', default='', help='libellé de version des sources (ex. "BDC v18 / TAXREF v18")')
+    ap.add_argument('--complements', default=os.path.join(os.path.dirname(__file__), '..', 'sources_complementaires', 'complements.csv'),
+                    help='statuts issus de sources officielles hors BDC (vide = aucun)')
+    ap.add_argument('--annee', default='', help="année de référence pour les PNA échus (défaut : année en cours)")
     ap.add_argument('--extrait-taxref', default='', help="écrit aussi l'extrait TAXREF utile (taxons de métropole + synonymes) en .tsv.gz")
     a = ap.parse_args(); t0 = time.time()
 
@@ -82,6 +116,16 @@ def main():
     df = df.drop_duplicates(['CD_REF', 'CD_TYPE_STATUT', 'CODE_STATUT', 'territoire', 'RQ_STATUT', 'CD_DOC'])
     print(f'BDC : {len(df):,} statuts applicables en métropole ({time.time()-t0:.0f} s)')
 
+    # PNA dont la période est échue (ex. « 2016-2025 » alors que l'année en cours est 2026) : la BDC les garde « en cours »
+    annee = int(a.annee or time.strftime('%Y'))
+    fin = df.RQ_STATUT.str.extract(r'^\s*(?:19|20)\d\d\s*-\s*((?:19|20)\d\d)')[0]
+    echu = (df.CD_TYPE_STATUT == 'PNA') & fin.notna() & (fin.fillna('9999').astype(int) < annee)
+    df.loc[echu, 'CD_TYPE_STATUT'] = 'exPNA'; df.loc[echu, 'LB_TYPE_STATUT'] = 'Plan national terminé'; df.loc[echu, 'libelle'] = 'PNA terminé'
+    print(f'PNA échus avant {annee} reclassés « terminé » : {int(echu.sum())} statuts')
+
+    # Sources complémentaires (sources_complementaires/complements.csv, préparé par importer_sources.py)
+    df, docs_sc = complements(df, tx, keep, a.complements)
+
     # ---------- écriture ----------
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     if os.path.exists(a.out):
@@ -99,9 +143,10 @@ def main():
                        'code': df.CODE_STATUT, 'libelle': df.libelle, 'libelle_complet': df.LABEL_STATUT, 'remarque': df.RQ_STATUT.map(clean),
                        'niveau': df.niveau, 'territoire': df.territoire, 'cd_doc': df.CD_DOC})
     st.to_sql('statut', con, index=False)
-    docs = df[df.CD_DOC != ''].groupby('CD_DOC')[['FULL_CITATION', 'DOC_URL']].first().reset_index()
+    docs = df[(df.CD_DOC != '') & ~df.CD_DOC.str.startswith('SC')].groupby('CD_DOC')[['FULL_CITATION', 'DOC_URL']].first().reset_index()
     docs.columns = ['cd_doc', 'citation', 'url']
     docs['citation'] = docs.citation.map(clean)
+    docs = pd.concat([docs, docs_sc], ignore_index=True)
     docs.to_sql('document', con, index=False)
     rows = [(dep, anc, nouv) for dep, anc, nouv in hierarchie()]
     pd.DataFrame(rows, columns=['departement', 'ancienne_region', 'region']).to_sql('territoire', con, index=False)
