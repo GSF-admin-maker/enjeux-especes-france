@@ -64,3 +64,6 @@ Résumé de la conversation d'origine, pour reprendre le travail dans Claude Cod
 - CNPN : la BDC attribue à toute la France les espèces listées pour l'outre-mer ; remplacée par l'annexe Métropole (429 taxons au lieu de 608). Légifrance (lien de l'utilisateur) refuse les robots : texte consolidé lu sur AIDA-INERIS ; l'arrêté du 9 juin 2026 n'a retiré que 3 plantes corses.
 - Sérotine commune : la fiche et le tableau s'affichaient correctement sur le site ; ce qui manquait était la LRN (NT) et la LRR Normandie.
 - Flore ZH / EEE : non fait, le fichier « BD statut flore » annoncé n'était pas joint.
+
+## 22/12/2026 — barème
+- Demande : barème modifiable par tous, mais retour au calcul de base à chaque nouvelle connexion. Le barème n'est plus enregistré dans le navigateur ; l'export Excel indique s'il a été modifié.

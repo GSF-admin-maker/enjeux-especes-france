@@ -12,7 +12,9 @@ const LAB = { PN123: 'Protection nationale art. 1-3', PN4: 'Protection nationale
   DH2P: 'DH annexe II prioritaire', DH2: 'DH annexe II', DH4: 'DH annexe IV', DH5: 'DH annexe V', DO1: 'DO annexe I', ZDET: 'Déterminante ZNIEFF', CR: 'Liste rouge CR', EN: 'Liste rouge EN', VU: 'Liste rouge VU', NT: 'Liste rouge NT', PNA: 'PNA en cours', DIV: 'Diviseur des moyennes' };
 const SLAB = { S1: 'Faible jusqu’à', S2: 'Modéré jusqu’à', S3: 'Fort jusqu’à (au-delà : Très fort)' };
 
-let P = { ...DEFAULT }; try { Object.assign(P, JSON.parse(localStorage.getItem('enj-bareme-v2') || '{}')) } catch (e) {}
+// Barème : modifiable par chacun pendant sa visite, jamais enregistré. Chaque ouverture ou rechargement de la page repart du barème de base.
+let P = { ...DEFAULT }; try { localStorage.removeItem('enj-bareme-v2') } catch (e) {}   // efface un barème enregistré par une version antérieure
+const baremeModifie = () => Object.keys(DEFAULT).filter(k => P[k] !== DEFAULT[k]);
 let META, S, TX = [], BYCD = new Map(), view = [], shown = 100, sort = { k: 'score', d: -1 }, cls = new Set([0, 1, 2, 3, 4]), flt = { prot: 0, n2k: 0, thr: 0, cnpn: 0, pna: 0, stat: 1 }, list = null, NOMS = null;
 const rescore = () => { S = Scoring.make(P, META) };
 const badge = c => c ? `<span class="b ${esc(c.replace('*', ''))}" title="${c === 'CR*' ? 'CR* : en danger critique, présumé disparu' : ''}">${esc(c)}</span>` : '<span class="note">—</span>';
@@ -267,6 +269,7 @@ async function exportExcel(btn) {
     const wi = wb.addWorksheet('Informations'); wi.columns = [{ width: 28 }, { width: 100 }];
     [['Territoire', ctxName()], ['Nombre d’espèces', rows.length], ['Sources', `INPN / PatriNat — ${META.version_sources} (base du ${META.construit_le}), Licence Ouverte Etalab 2.0`],
      ['Méthode', 'Note = (protection nationale + régionale + départementale + directives) ÷ 3 + (ZNIEFF + liste rouge France + liste rouge régionale + PNA en cours) ÷ 3 ; classes : 0 très faible, ≤ 1 faible, ≤ 2,5 modéré, ≤ 4 fort, > 4 très fort.'],
+     ['Barème', baremeModifie().length ? 'MODIFIÉ par l’utilisateur pour cet export : ' + baremeModifie().map(k => `${k} = ${P[k]} (base ${DEFAULT[k]})`).join(' ; ') : 'Barème de base'],
      ['Avertissement', 'Enjeu patrimonial a priori. L’enjeu local de conservation reste à apprécier à dire d’expert (effectifs, reproduction, fonctionnalité du site).'],
      ['Exporté le', new Date().toLocaleDateString('fr-FR')]].forEach(r => { const row = wi.addRow(r); row.getCell(1).font = { bold: true }; row.getCell(2).alignment = { wrapText: true, vertical: 'top' } });
     const buf = await wb.xlsx.writeBuffer();
@@ -278,8 +281,9 @@ async function exportExcel(btn) {
 }
 function flash(btn, txt, orig) { btn.textContent = txt; setTimeout(() => btn.textContent = orig, 2500) }
 
-document.addEventListener('input', e => { const k = e.target.dataset.p; if (!k) return; const v = parseFloat(e.target.value); if (isNaN(v) || (k === 'DIV' && v <= 0)) return; P[k] = v; try { localStorage.setItem('enj-bareme-v2', JSON.stringify(P)) } catch (_) {} rescore(); run() });
-$('#bReset').onclick = () => { P = { ...DEFAULT }; try { localStorage.removeItem('enj-bareme-v2') } catch (_) {} rescore(); buildBareme(); run() };
+document.addEventListener('input', e => { const k = e.target.dataset.p; if (!k) return; const v = parseFloat(e.target.value); if (isNaN(v) || (k === 'DIV' && v <= 0)) return; P[k] = v; majBaremeEtat(); rescore(); run() });
+function majBaremeEtat() { const m = baremeModifie(), e = $('#bEtat'); if (e) e.textContent = m.length ? `Barème modifié pour cette visite (${m.length} valeur${m.length > 1 ? 's' : ''}) : il reviendra au barème de base à la prochaine ouverture de la page.` : '' }
+$('#bReset').onclick = () => { P = { ...DEFAULT }; majBaremeEtat(); rescore(); buildBareme(); run() };
 let to; $('#q').addEventListener('input', () => { clearTimeout(to); to = setTimeout(run, 150) });
 $('#reg').onchange = () => { fillDep(); run() }; $('#dep').onchange = run; $('#grp').onchange = run; $('#dir').onchange = run;
 document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { flt[b.dataset.f] ^= 1; b.setAttribute('aria-pressed', !!flt[b.dataset.f]); run() });

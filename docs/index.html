@@ -65,7 +65,8 @@
     <p class="note">Méthode du classeur BD_Statuts (onglet Calcul_Enjeu) : note = (protection nationale + régionale + départementale + directives) ÷ 3 + (ZNIEFF + liste rouge France + liste rouge régionale + PNA en cours) ÷ 3. Sans région choisie, seuls les critères nationaux comptent. Classes : 0 très faible, puis faible, modéré, fort, très fort selon les seuils ci-dessous.</p>
     <h3>Points</h3><div class="bg" id="bgP"></div>
     <h3>Seuils de classe (score ≥)</h3><div class="bg" id="bgS"></div>
-    <p><button class="chip" id="bReset" style="border-color:var(--line)">Revenir au barème par défaut</button></p>
+    <p class="note">Chacun peut modifier ce barème pour sa propre visite. Les modifications ne sont pas enregistrées : la page repart du barème de base à chaque ouverture.</p>
+    <p><button class="chip" id="bReset" style="border-color:var(--line)">Revenir au barème par défaut</button> <span class="note" id="bEtat"></span></p>
   </details>
   <p class="src"><a id="xlsx" href="#">Télécharger le classeur Excel BD_Statuts (toutes les espèces, mis à jour automatiquement)</a></p>
   <p class="src" id="srcNote">Sources : INPN / PatriNat, Base de connaissance « Statuts » (BDC-Statuts) et TAXREF. Périmètre : toutes les espèces et sous-espèces de TAXREF présentes en France métropolitaine. Mise à jour automatique chaque semaine dès que l'INPN publie une nouvelle version. Ce barème n'est pas réglementaire : l'enjeu sur un site s'ajuste à dire d'expert. Données INPN réutilisées sous <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte Etalab 2.0</a> ; l'application n'est pas un service officiel de l'INPN.</p>

@@ -110,6 +110,7 @@ Toute modification du calcul passe par `static/scoring.js` **et** par `scripts/b
 - Vérifier une modification : `python scripts/build_excel.py --out /tmp/t.xlsx --lignes 20 --exemple "Triturus cristatus" …`, puis recalculer avec LibreOffice et lire les valeurs.
 
 ## Recherche et export (application)
+- **Barème modifiable** : chacun peut le modifier pendant sa visite, mais il n'est **jamais enregistré** (pas de localStorage). Chaque ouverture ou rechargement de la page repart du barème de base (`DEFAULT` de scoring.js) ; un barème laissé par une ancienne version est effacé au chargement. Un barème modifié est signalé sous le bouton et dans l'onglet « Informations » de l'export.
 - La recherche accepte plusieurs espèces : « pigeon et cigogne », « pigeon, cigogne », « Triturus; Bufo » (séparateurs : et, ou, virgule, point-virgule, barre oblique). Un groupe de mots sans résultat est retenté mot par mot.
 - Les synonymes TAXREF sont cherchés aussi (noms.json chargé à la demande).
 - Les noms sans aucune correspondance (recherche ou liste collée) s'affichent dans un encadré, avec des suggestions par distance d'édition. Un clic sur une suggestion la remplace dans la recherche.
